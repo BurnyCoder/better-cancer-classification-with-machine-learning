@@ -254,14 +254,25 @@ GLOSSARY = [
      "Self-distillation from a momentum teacher (DINO loss on CLS) plus a masked-token iBOT loss and a KoLeo regulariser ([Oquab et al. 2023](https://arxiv.org/abs/2304.07193))."),
     ("Linear probe", "A single linear layer trained on frozen embeddings; the standard way to measure how good the features are (eva protocol).",
      "Logistic model p = σ(wᵀz + b) on frozen features z, a measure of linear separability ([Alain & Bengio 2016](https://arxiv.org/abs/1610.01644))."),
+    ("eva", "kaiko.ai's open-source tool that tests pathology foundation models in one fixed way; its public leaderboard is the published baseline here.",
+     ("Evaluation framework for pathology FMs ([kaiko-ai/eva](https://github.com/kaiko-ai/eva)); its PCam protocol is a linear head on the frozen CLS "
+      "token with BCE, AdamW and early stopping on validation BA ([config](https://github.com/kaiko-ai/eva/blob/main/configs/vision/pathology/offline/classification/patch_camelyon.yaml)).")),
+    ("Logistic regression / MLP head", ("Two other small classifiers tried on the frozen features: a linear one that penalises large weights, "
+                                        "and one with a hidden layer that can learn curved decision boundaries."),
+     ("L2 logistic regression on z-scored features with scikit-learn's objective ([docs](https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression)), "
+      "C chosen by inner grouped CV, solved by full-batch [L-BFGS](https://pytorch.org/docs/stable/generated/torch.optim.LBFGS.html); "
+      "MLP: Linear(d, 512) → GELU → dropout 0.1 → Linear(512, 1) (`heads.py`).")),
+    ("Logit", "The model's raw score before it becomes a probability; above zero means tumour is more likely than not.",
+     "Log-odds log(p / (1 − p)); p = σ(logit) with the logistic sigmoid ([logit](https://en.wikipedia.org/wiki/Logit))."),
     ("Balanced accuracy (BA)", "Mean of sensitivity and specificity at a 0.5 probability threshold; the primary metric.",
      "BA = ½ (TP / (TP + FN) + TN / (TN + FP)), robust to class imbalance ([Brodersen et al. 2010](https://doi.org/10.1109/ICPR.2010.764))."),
     ("AUROC", "Probability that a random tumour patch scores higher than a random normal patch; threshold-free.",
      "Area under the ROC curve, equal to the Mann–Whitney probability P(s⁺ > s⁻) ([Hanley & McNeil 1982](https://doi.org/10.1148/radiology.143.1.7063747))."),
     ("pt (percentage point)", "A gain of 1 pt means the score moved by one percent of all cases, e.g. from 93.7% to 94.7%.",
-     "Absolute difference of two proportions × 100; not a relative percentage."),
+     "Absolute difference of two proportions × 100; not a relative percentage ([percentage point](https://en.wikipedia.org/wiki/Percentage_point))."),
     ("OOF (out-of-fold)", "Predictions for each training patch from a model that never saw that patch's slide (5 slide-grouped folds).",
-     "k-fold cross-validation with folds grouped by slide and stratified by tumour slides; each patch is predicted by the fold model trained without its slide."),
+     ("k-fold cross-validation with folds grouped by slide and stratified by tumour slides; each patch is predicted by the fold model trained without its slide "
+      "(slides split by scikit-learn [`StratifiedKFold`](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.StratifiedKFold.html) in `data.make_folds`).")),
     ("95% CI / slide-cluster bootstrap / BCa", "A range that would contain the true score in about 95% of repeated studies; wide means uncertain. It is computed by resampling whole slides.",
      "Stratified slide-cluster bootstrap (tumour and normal slides resampled separately) with bias-corrected and accelerated intervals "
      "([Efron 1987](https://doi.org/10.1080/01621459.1987.10478410); [Field & Welsh 2007](https://doi.org/10.1111/j.1467-9868.2007.00593.x))."),
@@ -271,9 +282,11 @@ GLOSSARY = [
     ("Holm correction", "Adjusts p-values when several candidates are tested at once, controlling the chance of any false positive.",
      "Step-down family-wise error control: compare the i-th smallest of m p-values with α / (m − i + 1) ([Holm 1979](https://www.jstor.org/stable/4615733))."),
     ("Seed / seed SD", "The random starting point of a training run; re-running with other seeds shows how much the score moves by chance.",
-     "Standard deviation of validation BA across independently seeded runs; an arm's prediction is its seed-averaged probability."),
+     ("Standard deviation of validation BA across independently seeded runs; an arm's prediction is its seed-averaged probability. Seed is one of the variance sources "
+      "[Bouthillier et al. 2021](https://arxiv.org/abs/2103.03098) show can change benchmark conclusions.")),
     ("Sealed test", "The official test split is not touched until all choices are frozen and git-tagged; then every arm is scored once.",
-     "Test labels and images are refused in code until the ladder is hashed and tagged (`seal.py`), which prevents test-set reuse in model selection."),
+     ("Test labels and images are refused in code until the ladder is hashed and tagged (`seal.py`), which prevents test-set reuse in model selection, a source of optimistic bias "
+      "([Cawley & Talbot 2010](https://www.jmlr.org/papers/v11/cawley10a.html)).")),
     ("TTA (D4)", "Test-time augmentation: average predictions over the 8 rotations/flips of a patch.",
      "Mean logit over the dihedral group D4 (4 rotations × optional flip), the symmetry group used for PCam by [Veeling et al. 2018](https://arxiv.org/abs/1806.03962)."),
     ("Label cleaning", "Dropping training patches whose label the model strongly disagrees with, then retraining.",
@@ -295,7 +308,10 @@ GLOSSARY = [
     ("WiSE-FT / soup", "Interpolating fine-tuned weights back toward the starting point / averaging several fine-tuned runs.",
      "θ(α) = θ₀ + α (θ_ft − θ₀) ([Wortsman et al. 2022a](https://arxiv.org/abs/2109.01903)); a uniform soup averages fine-tuned weights "
      "([Wortsman et al. 2022b](https://arxiv.org/abs/2203.05482)). Here α scales the LoRA update."),
-    ("Stacking / greedy ensemble", "Combining several models' predictions with a learned second-level model / by forward selection of members.",
+    ("Successive halving", "A cheap way to try many settings: train all briefly, keep the better half, train those longer, repeat.",
+     ("Budget-doubling elimination for hyperparameter search ([Jamieson & Talwalkar 2016](https://proceedings.mlr.press/v51/jamieson16.html)); "
+      "here 6 lr × rank configs get 1/4 epoch, the best 3 get 1/2 epoch, and 1 is kept (`stage_c.sweep`).")),
+    ("Fusion: stacking / greedy ensemble", "Combining several models' predictions with a learned second-level model / by forward selection of members.",
      "Stacked generalisation on OOF predictions ([Wolpert 1992](https://doi.org/10.1016/S0893-6080(05)80023-1)); greedy forward ensemble selection "
      "([Caruana et al. 2004](https://doi.org/10.1145/1015330.1015432))."),
     ("bf16 / fp16", "Shorter number formats that halve memory and speed up the GPU at a small cost in precision.",

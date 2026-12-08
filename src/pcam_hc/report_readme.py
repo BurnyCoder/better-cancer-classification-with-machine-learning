@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from pcam_hc.config import PATHS, PROJECT_ROOT
+from pcam_hc.report_experiments import _pt
 
 REF = "S0_hibou_l_cls_linear"  # the original Hibou-L probe every paired comparison is made against
 B_STAR = ("hibou_b", "prov_gigapath", "h_optimus_0", "virchow2", "virchow", "midnight", "openmidnight", "phikon", "phikon_v2")
@@ -97,20 +98,49 @@ def scoreboard_md() -> str | None:
             if arm == REF:
                 delta, verdict_text = "0 (reference)", "reference"
             elif c:
-                d = c["valid"]
-                delta = f"{100 * d['delta_ba']:+.2f} pt [{100 * d['ci_ba'][0]:+.2f}, {100 * d['ci_ba'][1]:+.2f}]"
-                verdict_text = verdict(delta_ci=d["ci_ba"])
+                delta, verdict_text = _pt(c, "valid"), verdict(delta_ci=c["valid"]["ci_ba"])
             else:
                 delta, verdict_text = "not paired", verdict(ci=v["ci_ba"], ref_ci=ref_ci)
             rows.append(f"| {role} | `{arm}` | {plain} | {_ci(v)} | {v['auroc']:.4f} | {oof} | {delta} | {verdict_text} |")
     rows += ["", ("*Verdicts:* paired rows use the 95% slide-bootstrap CI of the per-slide paired difference (✅ above zero, ❌ below zero, ➖ spans zero). "
                   "Unpaired rows get a verdict only when the two 95% CIs do not overlap. Published rows come from a different protocol and are context only. "
                   "OOF subsets other than all train are named in brackets; patch subsets differ, so OOF values are not comparable across those rows.")]
-    if h4 := _j("comparisons/S5_lora_vs_H4_aug_control.json"):
-        d = h4["valid"]
-        rows.append(f"\n*LoRA vs. its ablation H4* (paired on the same validation patches): {100 * d['delta_ba']:+.2f} pt "
-                    f"[{100 * d['ci_ba'][0]:+.2f}, {100 * d['ci_ba'][1]:+.2f}], {verdict(delta_ci=d['ci_ba'])}.")
-    return "\n".join(rows)
+    return "\n".join(rows + ablations_md())
+
+
+# Paired ablations, each against its own matched reference with one seed on both sides, so none carries the
+# seed-count offset of Δ vs. the 5-seed original: (change tested, matched reference, result file, key of the step's
+# candidate or None for a comparison file, arm whose OOF subset the comparison uses).
+ABLATIONS = [
+    ("Adapting the backbone: LoRA minus H4", "`H4_aug_control`: same patches and augmentation, frozen backbone",
+     "comparisons/S5_lora_vs_H4_aug_control.json", None, "S5_lora"),
+    *[(f"Scaling the LoRA update to {int(100 * float(a))}% (WiSE α = {a})", "`S5_lora` (α = 1)", "steps/S5b_weight_space.json",
+       f"S5b_wise_{a}", f"S5b_wise_{a}") for a in ("0.75", "0.5", "0.25")],
+    ("Averaging over the 8 rotations/flips (D4 TTA)", "the same heads without TTA (`S3_no_tta_train64k`)",
+     "steps/S3_d4_tta.json", "S3_d4_tta", "S3_d4_tta"),
+]
+
+
+def ablation_row(change: str, ref: str, cmp: dict, subset: str) -> str:
+    """One paired-ablation row; the verdict uses the validation CI (the OOF subsets differ between rows)."""
+    return f"| {change} | {ref} | {_pt(cmp, 'oof')} ({subset}) | {_pt(cmp, 'valid')} | {verdict(delta_ci=cmp['valid']['ci_ba'])} |"
+
+
+def ablations_md() -> list[str]:
+    """Paired-ablation table lines appended under the scoreboard (empty before any ablation exists)."""
+    rows = []
+    for change, ref, path, key, arm in ABLATIONS:
+        if (c := _j(path)) and (a := _j(f"arms/{arm}.json")):
+            rows.append(ablation_row(change, ref, c["comparisons"][key] if key else c, SUBSET.get(a["oof_subset"], a["oof_subset"])))
+    if not rows:
+        return []
+    note = ("**Paired ablations.** Each change is compared with its own matched reference on the same patches (Δ = change minus reference, "
+            "95% paired slide-bootstrap CI). Both sides are one-seed runs (the WiSE and TTA rows reuse the very same trained weights), so these Δs "
+            "do not include the seed-count offset that affects one-seed rows compared with the 5-seed original above. "
+            "H4 is descriptive here: the pre-registered H4 test uses the sealed test split.")
+    return ["", note, "",
+            "| Change tested | Matched reference | Δ train-CV (OOF) BA [95% CI] (patches) | Δ valid BA [95% CI] | Verdict on validation |",
+            "|---|---|---|---|---|", *rows]
 
 
 # Run matrix: (stage, what is trained or run, backbone, data: train -> evaluation, how it differs from the run above,

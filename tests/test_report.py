@@ -7,7 +7,7 @@ needing the data disk.
 """
 
 from pcam_hc.report import inject_readme
-from pcam_hc.report_readme import glossary_md, run_status, verdict
+from pcam_hc.report_readme import ablation_row, glossary_md, run_status, verdict
 
 
 def test_verdict_paired_ci_above_zero_is_better():
@@ -35,6 +35,13 @@ def test_run_status_counts_present_result_files():
     assert run_status(("arms/a.json", "arms/c.json"), present.__contains__).startswith("◐ 1 of 2")
     assert run_status(("arms/c.json",), present.__contains__).startswith("⏳ planned")
     assert run_status((), present.__contains__).startswith("⏳ planned")  # nothing to check yet
+
+
+def test_ablation_row_reports_both_deltas_and_judges_on_validation():
+    cmp = {"oof": {"delta_ba": 0.0004, "ci_ba": [-0.0002, 0.0013]}, "valid": {"delta_ba": -0.0009, "ci_ba": [-0.0020, -0.0001]}}
+    row = ablation_row("TTA", "same heads, no TTA", cmp, "train-64k")
+    assert "+0.04 pt [-0.02, +0.13] (train-64k)" in row and "-0.09 pt [-0.20, -0.01]" in row
+    assert row.endswith("❌ worse |") and row.count("|") == 6  # 5 columns, verdict from the validation CI only
 
 
 def test_glossary_md_has_three_columns_per_row():

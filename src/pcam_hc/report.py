@@ -291,9 +291,9 @@ def highlights() -> str | None:
     return "\n".join(out)
 
 
-def inject_readme(markdown: str, marker: str) -> None:
+def inject_readme(markdown: str, marker: str, path=None) -> None:
     """Replace the README block between <!-- {marker}:START --> and <!-- {marker}:END -->."""
-    readme = PROJECT_ROOT / "README.md"
+    readme = path or PROJECT_ROOT / "README.md"
     text = readme.read_text(encoding="utf-8")
     pattern = re.compile(rf"(<!-- {marker}:START -->)(.*?)(<!-- {marker}:END -->)", re.S)
     if pattern.search(text):
@@ -334,6 +334,16 @@ def build() -> None:
         inject_readme(hl, "HIGHLIGHTS")
     if top := best_model_block():
         inject_readme(top, "BEST")
+    from pcam_hc.report_experiments import GLOSSARY
+    from pcam_hc.report_graphics import build_graphics
+    from pcam_hc.report_readme import glossary_md, run_matrix_md, scoreboard_md, write_planned_runs
+
+    if board := scoreboard_md():
+        inject_readme(board, "SCOREBOARD")
+    inject_readme(run_matrix_md(), "RUNS")
+    write_planned_runs()
+    inject_readme(glossary_md(GLOSSARY), "GLOSSARY")
+    build_graphics()  # architecture, X/Twitter summary, poster, ladder GIF (after the figures they reuse)
     from pcam_hc.paper import compile_paper
     from pcam_hc.report_experiments import build_experiment_reports
 

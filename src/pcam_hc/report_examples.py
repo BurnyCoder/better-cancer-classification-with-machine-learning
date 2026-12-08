@@ -19,8 +19,9 @@ from scipy.special import expit
 from pcam_hc.config import PATHS, PROJECT_ROOT
 from pcam_hc.report import FIG_DIR, GRID, INK, INK2, SURFACE, _style
 
-# Models shown in the example grid: (arm, short label). Baseline, new method, two controls.
-EXAMPLE_ARMS = [("S0_hibou_l_cls_linear", "original"), ("S5_lora", "LoRA"),
+# Models shown in the example grid: (arm, short label). Baseline, new method, the ablation of LoRA's fine-tuning
+# (H4: same training patches and augmentation, frozen backbone) and two controls.
+EXAMPLE_ARMS = [("S0_hibou_l_cls_linear", "original"), ("S5_lora", "LoRA"), ("H4_aug_control", "H4"),
                 ("S0_scan_dinov2_reg_l", "DINOv2-L"), ("control_color_histogram", "colour")]
 GROUPS = [("LoRA fixes an error of the original", False, True), ("LoRA introduces an error", True, False),
           ("both wrong", False, False), ("both right", True, True)]
@@ -58,7 +59,7 @@ def examples_figure() -> dict | None:
             ax.add_patch(Rectangle((31.5, 31.5), 32, 32, fill=False, edgecolor="white", linestyle="--", linewidth=1))
             ax.set_title(f"#{i}  label: {'tumour' if y[i] else 'normal'}", fontsize=8.5, color=INK, loc="left")
             pairs = [f"{lab} {probs[arm][i]:.2f}" for arm, lab in EXAMPLE_ARMS]
-            ax.text(0, -0.03, " · ".join(pairs[:2]) + "\n" + " · ".join(pairs[2:]), transform=ax.transAxes,
+            ax.text(0, -0.03, " · ".join(pairs[:3]) + "\n" + " · ".join(pairs[3:]), transform=ax.transAxes,
                     va="top", ha="left", fontsize=7.5, color=INK2, linespacing=1.2)
         axes[row, 0].text(-0.08, 0.5, f"{name}\n(n = {sizes[name]:,})", transform=axes[row, 0].transAxes, rotation=90,
                           va="center", ha="right", fontsize=9, color=INK)

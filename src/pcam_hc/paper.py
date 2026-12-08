@@ -267,7 +267,7 @@ def build_paper() -> str | None:
         if ex_:
             sizes = "; ".join(f"{k}: {v:,}" for k, v in ex_["groups"].items())
             a('#figure(image("../figures/examples.png", width: 88%), caption: [Example outputs on validation patches with each model\'s tumour probability: '
-              f"the original probe (baseline), LoRA (new method), and two controls. Rows are outcome groups of original vs. LoRA ({sizes} patches); "
+              f"the original probe (baseline), LoRA (new method), H4 (the ablation of LoRA's fine-tuning: same training patches and augmentation, frozen backbone) and two controls (DINOv2-L, colour histogram). Rows are outcome groups of original vs. LoRA ({sizes} patches); "
               f"{ex_['rule']}, so the examples are not hand-picked.])")
             a("")
     a("= Related work")
